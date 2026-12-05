@@ -1,36 +1,46 @@
 // Inkomende geldstromen bij Larsheim
-// Elke regel is één route van links naar rechts, één naam per kolom.
-// Gebruik null om een kolom over te slaan (bijv. bankoverschrijving zonder PSP).
-// Gelijk benoemde stappen in dezelfde kolom worden samengevoegd tot één blok.
-// Optioneel: "toelichting" verschijnt bij hover over de lijn.
+// Elke regel is één route; "bedrag" is een indicatief bedrag in € per jaar.
+// Gebruik null om een kolom over te slaan. Gelijke namen in een kolom worden samengevoegd.
 
 window.KOLOMMEN = ["Product / dienst", "Systeem", "Betaalwijze", "Betaaldienstverlener (PSP)", "Bankrekening"];
-
-// Kolom waarop de lijnen worden ingekleurd (1 = Systeem)
 window.KLEURKOLOM = 1;
 
 const LISA = "KNLTB.Club / LISA";
 const BANK = "Rabobank";
+const MOLLIE = [LISA, "iDEAL / Wero", "Mollie", BANK];
+const OVERM  = [LISA, "Bankoverschrijving", null, BANK];
+const TWELVE = ["Twelve (kassa)", "Pin – vaste terminal", "SmartPay", BANK];
+const SUMUP  = ["SumUp (mobiel)", "Pin – mobiele terminal", "SumUp", BANK];
 
-window.STROMEN = [
-  // KNLTB.Club / LISA – facturen aan leden: betaald via Mollie óf rechtstreeks per bank
-  ...["Contributie", "Afkoop bardienst", "Competitie", "Baanhuur"].flatMap(p => [
-    { route: [p, LISA, "iDEAL / Wero", "Mollie", BANK], toelichting: "Factuur aan lid, betaald via iDEAL / Wero" },
-    { route: [p, LISA, "Bankoverschrijving", null, BANK], toelichting: "Factuur aan lid, rechtstreeks overgemaakt" },
-  ]),
+const ALLE = [
+  // KNLTB.Club / LISA – facturen
+  { route: ["Contributie", ...MOLLIE],        bedrag: 63000 },
+  { route: ["Contributie", ...OVERM],         bedrag: 10000 },
+  { route: ["Afkoop bardienst", ...MOLLIE],   bedrag: 5000 },
+  { route: ["Afkoop bardienst", ...OVERM],    bedrag: 1000 },
+  { route: ["Competitie", ...MOLLIE],         bedrag: 2000 },
+  { route: ["Competitie", ...OVERM],          bedrag: 400 },
+  { route: ["Baanhuur", ...MOLLIE],           bedrag: 100 },
+  { route: ["Baanhuur", ...OVERM],            bedrag: 30 },
 
-  // KNLTB.Club / LISA – altijd direct online betaald
-  { route: ["Meet & Play baanhuur", LISA, "iDEAL / Wero", "Mollie", BANK] },
-  { route: ["Introducés", LISA, "iDEAL / Wero", "Mollie", BANK] },
+  // KNLTB.Club / LISA – direct online
+  { route: ["Meet & Play baanhuur", ...MOLLIE], bedrag: 2000 },
+  { route: ["Introducés", ...MOLLIE],           bedrag: 125 },
 
   // Clubtoegang
-  { route: ["Gebruik ballenkanon", "Clubtoegang", "iDEAL / Wero", "Mollie", BANK] },
+  { route: ["Gebruik ballenkanon", "Clubtoegang", "iDEAL / Wero", "Mollie", BANK], bedrag: 170 },
 
-  // Twelve kassa met SmartPay-pinterminal
-  ...["Consumpties", "Baanhuur", "Introducés", "Loterij", "Blikken ballen", "Gebruik ballenkanon"].map(p =>
-    ({ route: [p, "Twelve (kassa)", "Pin – vaste terminal", "SmartPay", BANK] })),
+  // Twelve kassa
+  { route: ["Consumpties", ...TWELVE],          bedrag: 60000 },
+  { route: ["Baanhuur", ...TWELVE],             bedrag: 200 },
+  { route: ["Introducés", ...TWELVE],           bedrag: 30 },
+  { route: ["Loterij", ...TWELVE],              bedrag: 1000 },
+  { route: ["Blikken ballen", ...TWELVE],       bedrag: 300 },
+  { route: ["Gebruik ballenkanon", ...TWELVE],  bedrag: 70 },
 
-  // Mobiele SumUp-pinterminal
-  ...["Consumpties buitenkeuken", "Loterij"].map(p =>
-    ({ route: [p, "SumUp (mobiel)", "Pin – mobiele terminal", "SumUp", BANK] })),
+  // SumUp
+  { route: ["Consumpties buitenkeuken", ...SUMUP], bedrag: 2500 },
+  { route: ["Loterij", ...SUMUP],                  bedrag: 1000 },
 ];
+
+window.STROMEN = ALLE;

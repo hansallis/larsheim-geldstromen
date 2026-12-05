@@ -35,6 +35,12 @@
   #tip { position: fixed; pointer-events: none; background: var(--fg); color: var(--bg);
          padding: 6px 10px; border-radius: 6px; font-size: 13px; max-width: 320px;
          opacity: 0; transition: opacity .1s; }
+  .toggle { display: inline-flex; border: 1px solid var(--navy); border-radius: 999px; overflow: hidden; margin: 16px 0 0; }
+  .toggle button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--navy);
+                   padding: 6px 16px; cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+  .toggle button:focus-visible { outline: 2px solid var(--oranje); outline-offset: -2px; }
+  .total { color: var(--muted); font-size: 14px; margin-left: 12px; }
   footer { color: var(--muted); font-size: 13px; margin-top: 16px; }
 </style>
 </head>
@@ -42,7 +48,11 @@
 <header>
   <img class="logo" src="logo.png" alt="Larsheim Tennis &amp; Padel">
   <h1>Inkomende geldstromen bij Larsheim</h1>
-  <p>Hoe betalingen voor producten en diensten binnenkomen: via welke betaalwijze, welk systeem of welke verwerker, en op welke rekening. Bedragen zijn niet weergegeven: de dikte van een lijn zegt niets over omvang, alleen over het aantal routes. Kleuren geven het systeem aan waar de betaling start.</p>
+  <p>Hoe betalingen voor producten en diensten binnenkomen: via welk systeem, welke betaalwijze en welke betaaldienstverlener, en op welke rekening. Kleuren geven het systeem aan waar de betaling start. <span id="uitleg"></span></p>
+  <div class="toggle" role="group" aria-label="Weergave">
+    <button type="button" data-mode="routes">Zonder bedragen</button>
+    <button type="button" data-mode="bedragen">Met indicatieve bedragen</button>
+  </div><span class="total" id="total"></span>
 </header>
 <main>
   <div class="cols" id="cols"></div>
@@ -55,15 +65,30 @@
 <script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12"></script>
 <script src="flows.js"></script>
 <script>
-(function () {
+const UITLEG = {
+  routes: "De dikte van een lijn zegt niets over omvang: elke lijn staat voor één route.",
+  bedragen: "De dikte van een lijn is evenredig met een indicatief bedrag per jaar. Kleine stromen zijn daardoor smal; beweeg erover voor details.",
+};
+function render(mode) {
+  const metBedrag = mode === "bedragen";
+  d3.select("#chart").selectAll("*").remove();
+  document.getElementById("uitleg").textContent = UITLEG[mode];
+  document.querySelectorAll(".toggle button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.mode === mode));
   const palette = ["--c0","--c1","--c2","--c3","--c4","--c5"]
     .map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
 
   // Bouw knopen/links op uit routes. Knoop-id = kolom + naam, zodat dezelfde naam
   // in verschillende kolommen apart blijft.
+  const BEDRAG = i => Math.max(0, +STROMEN[i].bedrag || 0);
+  const W = i => metBedrag ? BEDRAG(i) : 1;          // gewicht van een route
+  const eur = v => "€ " + Math.round(v).toLocaleString("nl-NL");
+  const totaal = STROMEN.reduce((t, s, i) => t + BEDRAG(i), 0);
+  document.getElementById("total").textContent = metBedrag ? "Totaal circa " + eur(totaal) + " per jaar" : "";
   const nodesById = new Map(), linksByKey = new Map();
   const nodeId = (col, name) => col + "|" + name;
   STROMEN.forEach((s, i) => {
+    if (W(i) <= 0) return;
     s.route.forEach((name, col) => {
       if (name == null) return;
       const id = nodeId(col, name);
@@ -75,7 +100,7 @@
       const a = steps[c], b = steps[c + 1];
       const k = a + ">" + b;
       if (!linksByKey.has(k)) linksByKey.set(k, { source: a, target: b, value: 0, routes: new Set() });
-      const l = linksByKey.get(k); l.value += 1; l.routes.add(i);
+      const l = linksByKey.get(k); l.value += W(i); l.routes.add(i);
     }
   });
 
@@ -86,7 +111,7 @@
 
   const nCols = Math.max(...STROMEN.map(s => s.route.length));
   const width = Math.max(900, Math.min(1152, window.innerWidth - 48));
-  const height = Math.max(420, nodesById.size * 34);
+  const height = Math.max(metBedrag ? 600 : 420, nodesById.size * (metBedrag ? 40 : 34));
   const margin = { top: 8, right: 8, bottom: 8, left: 8 };
 
   const sankey = d3.sankey()
@@ -116,9 +141,10 @@
   const linkG = svg.append("g");
   graph.links.forEach(l => {
     const routes = [...l.routes];
-    const per = l.width / routes.length;
-    routes.forEach((r, j) => {
-      const off = -l.width / 2 + per * (j + 0.5);
+    let acc = 0;
+    routes.forEach(r => {
+      const per = l.width * W(r) / l.value;
+      const off = -l.width / 2 + acc + per / 2; acc += per;
       linkG.append("path")
         .datum({ link: l, route: r, off, w: per })
         .attr("class", "link")
@@ -143,7 +169,7 @@
     .attr("x", d => d.x0 < width / 2 ? d.x1 + 8 : d.x0 - 8)
     .attr("y", d => (d.y0 + d.y1) / 2).attr("dy", "0.35em")
     .attr("text-anchor", d => d.x0 < width / 2 ? "start" : "end")
-    .text(d => d.name);
+    .text(d => metBedrag ? d.name + "  ·  " + eur(d.value) : d.name);
 
   // Interactie
   const tip = document.getElementById("tip");
@@ -157,11 +183,12 @@
   function showTip(e, html) { tip.innerHTML = html; tip.style.opacity = 1;
     tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
   function hideTip() { tip.style.opacity = 0; }
-  const routeText = i => STROMEN[i].route.join(" → ") +
+  const routeText = i => STROMEN[i].route.filter(x => x != null).join(" → ") +
+    (metBedrag ? "<br><strong>" + eur(BEDRAG(i)) + " per jaar</strong>" : "") +
     (STROMEN[i].toelichting ? `<br><em>${STROMEN[i].toelichting}</em>` : "");
 
   node.on("mouseenter", (e, d) => { if (!locked) highlight(d.routes);
-      showTip(e, `<strong>${d.name}</strong><br>${d.routes.size} route${d.routes.size > 1 ? "s" : ""}`); })
+      showTip(e, `<strong>${d.name}</strong><br>${metBedrag ? eur(d.value) + " · " : ""}${d.routes.size} route${d.routes.size > 1 ? "s" : ""}`); })
     .on("mousemove", (e, d) => showTip(e, tip.innerHTML))
     .on("mouseleave", () => { if (!locked) highlight(null); hideTip(); })
     .on("click", (e, d) => { e.stopPropagation(); locked = d.routes; highlight(locked); });
@@ -170,8 +197,18 @@
     .on("mousemove", (e, d) => showTip(e, routeText(d.route)))
     .on("mouseleave", () => { if (!locked) highlight(null); hideTip(); })
     .on("click", (e, d) => { e.stopPropagation(); locked = new Set([d.route]); highlight(locked); });
-  document.body.addEventListener("click", () => { locked = null; highlight(null); });
-})();
+  document.body.onclick = () => { locked = null; highlight(null); };
+}
+
+// Weergave kiezen; de keuze staat in de URL (#bedragen) zodat een link deelbaar is
+const modeFromHash = () => location.hash === "#bedragen" ? "bedragen" : "routes";
+document.querySelectorAll(".toggle button").forEach(b => b.addEventListener("click", e => {
+  e.stopPropagation();
+  history.replaceState(null, "", b.dataset.mode === "bedragen" ? "#bedragen" : location.pathname);
+  render(b.dataset.mode);
+}));
+window.addEventListener("hashchange", () => render(modeFromHash()));
+render(modeFromHash());
 </script>
 </body>
 </html>
