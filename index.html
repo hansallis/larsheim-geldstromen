@@ -117,20 +117,27 @@ function render(mode) {
   const nCols = Math.max(...STROMEN.map(s => s.route.length));
   const width = Math.max(900, Math.min(1152, window.innerWidth - 48));
   const height = Math.max(metBedrag ? 600 : 420, nodesById.size * (metBedrag ? 40 : 34));
-  const margin = { top: 8, right: 8, bottom: 8, left: 8 };
+  const margin = { top: 12, right: 8, bottom: 16, left: 8 };
 
   const sankey = d3.sankey()
     .nodeId(d => d.id)
     .nodeAlign(d => d.col)            // vaste kolommen
     .nodeSort((a, b) => a.order - b.order)   // volgorde = eerste vermelding in flows.js
     .nodeWidth(14)
-    .nodePadding(22)
+    .nodePadding(metBedrag ? 34 : 22)
     .extent([[margin.left, margin.top], [width - margin.right, height - margin.bottom]]);
 
   const graph = sankey({
     nodes: [...nodesById.values()].map(d => ({ ...d })),
     links: [...linksByKey.values()].map(d => ({ ...d })),
   });
+  // Lijnen per blok sorteren op de uiteindelijke positie van het andere uiteinde,
+  // zodat ze elkaar niet onnodig kruisen; daarna lijnposities opnieuw berekenen.
+  graph.nodes.forEach(n => {
+    n.sourceLinks.sort((a, b) => a.target.y0 - b.target.y0 || a.target.order - b.target.order);
+    n.targetLinks.sort((a, b) => a.source.y0 - b.source.y0 || a.source.order - b.source.order);
+  });
+  sankey.update(graph);
 
   // Kolomkoppen uitlijnen op de x-posities
   const colsEl = document.getElementById("cols");
@@ -175,7 +182,14 @@ function render(mode) {
     .attr("x", d => d.x0 < width / 2 ? d.x1 + 8 : d.x0 - 8)
     .attr("y", d => (d.y0 + d.y1) / 2).attr("dy", "0.35em")
     .attr("text-anchor", d => d.x0 < width / 2 ? "start" : "end")
-    .text(d => metBedrag ? d.name + "  ·  " + eur(d.value) : d.name);
+    .each(function (d) {
+      const t = d3.select(this), x = t.attr("x");
+      if (!metBedrag) { t.text(d.name); return; }
+      // Naam en bedrag op twee regels, zodat labels in de middenkolommen niet overlappen
+      t.attr("dy", "-0.15em");
+      t.append("tspan").attr("x", x).text(d.name);
+      t.append("tspan").attr("x", x).attr("dy", "1.2em").attr("fill-opacity", .7).text(eur(d.value));
+    });
 
   // Interactie
   const tip = document.getElementById("tip");
