@@ -46,8 +46,8 @@ const ALLE = [
   { route: ["Consumpties", ...TWELVE],          bedrag: 60000 },
   { route: ["Baanhuur", ...TWELVE],             bedrag: 200 },
   { route: ["Introducés", ...TWELVE],           bedrag: 30 },
-  { route: ["Loterij", ...TWELVE],              bedrag: 1000 },
   { route: ["Blikken ballen", ...TWELVE],       bedrag: 300 },
+  { route: ["Loterij", ...TWELVE],              bedrag: 1000 },
   { route: ["Gebruik ballenkanon", ...TWELVE],  bedrag: 70 },
 
   // SumUp
