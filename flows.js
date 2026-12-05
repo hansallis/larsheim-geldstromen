@@ -12,6 +12,7 @@ window.KLEUREN = {
   "Twelve (kassa)":    "--c2",
   "SumUp (mobiel)":    "--c3",
   "Toernooi.nl":       "--c4",
+  "Creditfactuur": "--c6",
 };
 
 const LISA = "KNLTB.Club / LISA";
@@ -21,10 +22,18 @@ const OVERM  = [LISA, "Bankoverschrijving", null, BANK];
 const TWELVE = ["Twelve (kassa)", "Pin – vaste terminal", "SmartPay", BANK];
 const SUMUP  = ["SumUp (mobiel)", "Pin – mobiele terminal", "SumUp", BANK];
 
+const CREDIT = ["Creditfactuur", "Bankoverschrijving", null, BANK];
+
 const ALLE = [
+  // Creditfacturen van leveranciers, uitbetaald per bankoverschrijving
+  { route: ["Statiegeld", ...CREDIT],         bedrag: 1500, toelichting: "Creditfactuur, uitbetaald per bankoverschrijving" },
+  { route: ["Heineken kickback", ...CREDIT],  bedrag: 1000, toelichting: "Creditfactuur, uitbetaald per bankoverschrijving" },
+
   // KNLTB.Club / LISA – facturen
   { route: ["Contributie", ...OVERM],         bedrag: 10000 },
   { route: ["Contributie", ...MOLLIE],        bedrag: 63000 },
+  { route: ["Sponsoring", ...OVERM],          bedrag: 5000 },
+  { route: ["Sponsoring", ...MOLLIE],         bedrag: 10000 },
   { route: ["Afkoop bardienst", ...MOLLIE],   bedrag: 5000 },
   { route: ["Afkoop bardienst", ...OVERM],    bedrag: 1000 },
   { route: ["Competitie", ...MOLLIE],         bedrag: 2000 },

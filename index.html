@@ -10,7 +10,7 @@
     --bg: #fbfaf7; --fg: #1f2328; --muted: #6a6f76; --line: #e4e1da;
     /* Huiskleuren uit het Larsheim-logo */
     --navy: #1c3194; --oranje: #ff5000;
-    --c0: #1c3194; --c1: #0088d1; --c2: #ff5000; --c3: #f5a01a; --c4: #2a9d8f; --c5: #e2481f;
+    --c0: #1c3194; --c1: #0088d1; --c2: #ff5000; --c3: #f5a01a; --c4: #2a9d8f; --c5: #e2481f; --c6: #7a5c99;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg);
@@ -131,6 +131,10 @@ function render(mode) {
     nodes: [...nodesById.values()].map(d => ({ ...d })),
     links: [...linksByKey.values()].map(d => ({ ...d })),
   });
+  // Afstand tussen twee kolommen (voor lijnen die een kolom overslaan)
+  const xs = [...new Set(graph.nodes.map(n => n.col))].sort((a, b) => a - b)
+    .map(c => graph.nodes.find(n => n.col === c).x0);
+  const colStep = xs.length > 1 ? (xs[xs.length - 1] - xs[0]) / (nCols - 1) : 0;
   // Lijnen per blok sorteren op de uiteindelijke positie van het andere uiteinde,
   // zodat ze elkaar niet onnodig kruisen; daarna lijnposities opnieuw berekenen.
   graph.nodes.forEach(n => {
@@ -167,9 +171,14 @@ function render(mode) {
   });
   // y0/y1 zijn het midden van de link; verschuif per route-strook
   linkG.selectAll("path").attr("d", d => {
-    const l = d.link, x0 = l.source.x1, x1 = l.target.x0, xm = (x0 + x1) / 2;
+    const l = d.link, x1 = l.target.x0;
     const y0 = l.y0 + d.off, y1 = l.y1 + d.off;
-    return `M${x0},${y0}C${xm},${y0} ${xm},${y1} ${x1},${y1}`;
+    // Lijnen die een kolom overslaan lopen eerst recht door en buigen pas in het laatste stuk,
+    // zodat ze niet achter de blokken van de overgeslagen kolom langs lopen.
+    const x0 = l.target.col - l.source.col > 1 ? x1 - colStep + (l.source.x1 - l.source.x0) : l.source.x1;
+    const xm = (x0 + x1) / 2;
+    const recht = x0 > l.source.x1 ? `M${l.source.x1},${y0}L${x0},${y0}` : `M${x0},${y0}`;
+    return `${recht}C${xm},${y0} ${xm},${y1} ${x1},${y1}`;
   });
 
   const node = svg.append("g").selectAll("g").data(graph.nodes).join("g").attr("class", "node");
