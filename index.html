@@ -10,7 +10,7 @@
     --bg: #fbfaf7; --fg: #1f2328; --muted: #6a6f76; --line: #e4e1da;
     /* Huiskleuren uit het Larsheim-logo */
     --navy: #1c3194; --oranje: #ff5000;
-    --c0: #1c3194; --c1: #0088d1; --c2: #ff5000; --c3: #f5a01a; --c4: #0059a8; --c5: #e2481f;
+    --c0: #1c3194; --c1: #0088d1; --c2: #ff5000; --c3: #f5a01a; --c4: #2a9d8f; --c5: #e2481f;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg);
@@ -92,7 +92,7 @@ function render(mode) {
     s.route.forEach((name, col) => {
       if (name == null) return;
       const id = nodeId(col, name);
-      if (!nodesById.has(id)) nodesById.set(id, { id, name, col, routes: new Set() });
+      if (!nodesById.has(id)) nodesById.set(id, { id, name, col, order: i, routes: new Set() });
       nodesById.get(id).routes.add(i);
     });
     const steps = s.route.map((name, col) => name == null ? null : nodeId(col, name)).filter(Boolean);
@@ -107,7 +107,12 @@ function render(mode) {
   // Kleur per waarde in de kleurkolom (standaard: systeem)
   const KC = window.KLEURKOLOM ?? 0;
   const keys = [...new Set(STROMEN.map(s => s.route[KC]))];
-  const colorOfRoute = i => palette[keys.indexOf(STROMEN[i].route[KC]) % palette.length];
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const vast = window.KLEUREN || {};
+  const colorOfRoute = i => {
+    const k = STROMEN[i].route[KC];
+    return vast[k] ? css(vast[k]) : palette[keys.indexOf(k) % palette.length];
+  };
 
   const nCols = Math.max(...STROMEN.map(s => s.route.length));
   const width = Math.max(900, Math.min(1152, window.innerWidth - 48));
@@ -117,6 +122,7 @@ function render(mode) {
   const sankey = d3.sankey()
     .nodeId(d => d.id)
     .nodeAlign(d => d.col)            // vaste kolommen
+    .nodeSort((a, b) => a.order - b.order)   // volgorde = eerste vermelding in flows.js
     .nodeWidth(14)
     .nodePadding(22)
     .extent([[margin.left, margin.top], [width - margin.right, height - margin.bottom]]);

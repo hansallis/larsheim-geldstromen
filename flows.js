@@ -1,9 +1,18 @@
 // Inkomende geldstromen bij Larsheim
 // Elke regel is één route; "bedrag" is een indicatief bedrag in € per jaar.
 // Gebruik null om een kolom over te slaan. Gelijke namen in een kolom worden samengevoegd.
+// De volgorde van de blokken (van boven naar beneden) volgt de volgorde waarin ze hier voor het eerst voorkomen.
 
 window.KOLOMMEN = ["Product / dienst", "Systeem", "Betaalwijze", "Betaaldienstverlener (PSP)", "Bankrekening"];
 window.KLEURKOLOM = 1;
+// Vaste kleur per systeem (CSS-variabelen uit index.html); ontbrekende krijgen automatisch een kleur
+window.KLEUREN = {
+  "KNLTB.Club / LISA": "--c0",
+  "Clubtoegang":       "--c1",
+  "Twelve (kassa)":    "--c2",
+  "SumUp (mobiel)":    "--c3",
+  "Toernooi.nl":       "--c4",
+};
 
 const LISA = "KNLTB.Club / LISA";
 const BANK = "Rabobank";
@@ -13,6 +22,9 @@ const TWELVE = ["Twelve (kassa)", "Pin – vaste terminal", "SmartPay", BANK];
 const SUMUP  = ["SumUp (mobiel)", "Pin – mobiele terminal", "SumUp", BANK];
 
 const ALLE = [
+  // Toernooi.nl
+  { route: ["Inschrijfgeld toernooien", "Toernooi.nl", "iDEAL / Wero", "Toernooi.nl", BANK], bedrag: 10000 },
+
   // KNLTB.Club / LISA – facturen
   { route: ["Contributie", ...MOLLIE],        bedrag: 63000 },
   { route: ["Contributie", ...OVERM],         bedrag: 10000 },
@@ -20,11 +32,11 @@ const ALLE = [
   { route: ["Afkoop bardienst", ...OVERM],    bedrag: 1000 },
   { route: ["Competitie", ...MOLLIE],         bedrag: 2000 },
   { route: ["Competitie", ...OVERM],          bedrag: 400 },
+  { route: ["Meet & Play baanhuur", ...MOLLIE], bedrag: 2000 },
   { route: ["Baanhuur", ...MOLLIE],           bedrag: 100 },
   { route: ["Baanhuur", ...OVERM],            bedrag: 30 },
 
   // KNLTB.Club / LISA – direct online
-  { route: ["Meet & Play baanhuur", ...MOLLIE], bedrag: 2000 },
   { route: ["Introducés", ...MOLLIE],           bedrag: 125 },
 
   // Clubtoegang
