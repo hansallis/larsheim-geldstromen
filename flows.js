@@ -22,12 +22,9 @@ const TWELVE = ["Twelve (kassa)", "Pin – vaste terminal", "SmartPay", BANK];
 const SUMUP  = ["SumUp (mobiel)", "Pin – mobiele terminal", "SumUp", BANK];
 
 const ALLE = [
-  // Toernooi.nl
-  { route: ["Inschrijfgeld toernooien", "Toernooi.nl", "iDEAL / Wero", "Toernooi.nl", BANK], bedrag: 10000 },
-
   // KNLTB.Club / LISA – facturen
-  { route: ["Contributie", ...MOLLIE],        bedrag: 63000 },
   { route: ["Contributie", ...OVERM],         bedrag: 10000 },
+  { route: ["Contributie", ...MOLLIE],        bedrag: 63000 },
   { route: ["Afkoop bardienst", ...MOLLIE],   bedrag: 5000 },
   { route: ["Afkoop bardienst", ...OVERM],    bedrag: 1000 },
   { route: ["Competitie", ...MOLLIE],         bedrag: 2000 },
@@ -41,6 +38,9 @@ const ALLE = [
 
   // Clubtoegang
   { route: ["Gebruik ballenkanon", "Clubtoegang", "iDEAL / Wero", "Mollie", BANK], bedrag: 170 },
+
+  // Toernooi.nl
+  { route: ["Inschrijfgeld toernooien", "Toernooi.nl", "iDEAL / Wero", "Toernooi.nl", BANK], bedrag: 10000 },
 
   // Twelve kassa
   { route: ["Consumpties", ...TWELVE],          bedrag: 60000 },
