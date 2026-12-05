@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkomende geldstromen bij Larsheim</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #6a6f76; --line: #e4e1da;
+    /* Huiskleuren uit het Larsheim-logo */
+    --navy: #1c3194; --oranje: #ff5000;
+    --c0: #1c3194; --c1: #0088d1; --c2: #ff5000; --c3: #f5a01a; --c4: #0059a8; --c5: #e2481f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { max-width: 1200px; margin: 0 auto; padding: 32px 24px 8px; }
+  .logo { display: block; height: 72px; width: auto; margin: 0 0 20px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; color: var(--navy); }
+  header { border-bottom: 3px solid var(--oranje); padding-bottom: 16px; }
+  header p { margin: 0; color: var(--muted); max-width: 70ch; }
+  main { max-width: 1200px; margin: 0 auto; padding: 8px 24px 40px; }
+  .cols { display: grid; font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+          color: var(--muted); margin: 16px 0 4px; }
+  .wrap { overflow-x: auto; }
+  svg { display: block; }
+  .node rect { stroke: none; rx: 2; cursor: pointer; }
+  .node text { font-size: 13px; fill: var(--fg); pointer-events: none; }
+  .link { fill: none; stroke-opacity: .28; transition: stroke-opacity .15s; cursor: pointer; }
+  .dim .link { stroke-opacity: .06; }
+  .dim .link.on { stroke-opacity: .55; }
+  .dim .node { opacity: .3; }
+  .dim .node.on { opacity: 1; }
+  #tip { position: fixed; pointer-events: none; background: var(--fg); color: var(--bg);
+         padding: 6px 10px; border-radius: 6px; font-size: 13px; max-width: 320px;
+         opacity: 0; transition: opacity .1s; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="logo.png" alt="Larsheim Tennis &amp; Padel">
+  <h1>Inkomende geldstromen bij Larsheim</h1>
+  <p>Hoe betalingen voor producten en diensten binnenkomen: via welke betaalwijze, welk systeem of welke verwerker, en op welke rekening. Bedragen zijn niet weergegeven: de dikte van een lijn zegt niets over omvang, alleen over het aantal routes. Kleuren geven het systeem aan waar de betaling start.</p>
+</header>
+<main>
+  <div class="cols" id="cols"></div>
+  <div class="wrap"><svg id="chart"></svg></div>
+  <footer>Beweeg over of klik op een blok of lijn om de bijbehorende routes te markeren. Klik op een lege plek om te resetten.</footer>
+</main>
+<div id="tip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12"></script>
+<script src="flows.js"></script>
+<script>
+(function () {
+  const palette = ["--c0","--c1","--c2","--c3","--c4","--c5"]
+    .map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+
+  // Bouw knopen/links op uit routes. Knoop-id = kolom + naam, zodat dezelfde naam
+  // in verschillende kolommen apart blijft.
+  const nodesById = new Map(), linksByKey = new Map();
+  const nodeId = (col, name) => col + "|" + name;
+  STROMEN.forEach((s, i) => {
+    s.route.forEach((name, col) => {
+      if (name == null) return;
+      const id = nodeId(col, name);
+      if (!nodesById.has(id)) nodesById.set(id, { id, name, col, routes: new Set() });
+      nodesById.get(id).routes.add(i);
+    });
+    const steps = s.route.map((name, col) => name == null ? null : nodeId(col, name)).filter(Boolean);
+    for (let c = 0; c < steps.length - 1; c++) {
+      const a = steps[c], b = steps[c + 1];
+      const k = a + ">" + b;
+      if (!linksByKey.has(k)) linksByKey.set(k, { source: a, target: b, value: 0, routes: new Set() });
+      const l = linksByKey.get(k); l.value += 1; l.routes.add(i);
+    }
+  });
+
+  // Kleur per waarde in de kleurkolom (standaard: systeem)
+  const KC = window.KLEURKOLOM ?? 0;
+  const keys = [...new Set(STROMEN.map(s => s.route[KC]))];
+  const colorOfRoute = i => palette[keys.indexOf(STROMEN[i].route[KC]) % palette.length];
+
+  const nCols = Math.max(...STROMEN.map(s => s.route.length));
+  const width = Math.max(900, Math.min(1152, window.innerWidth - 48));
+  const height = Math.max(420, nodesById.size * 34);
+  const margin = { top: 8, right: 8, bottom: 8, left: 8 };
+
+  const sankey = d3.sankey()
+    .nodeId(d => d.id)
+    .nodeAlign(d => d.col)            // vaste kolommen
+    .nodeWidth(14)
+    .nodePadding(22)
+    .extent([[margin.left, margin.top], [width - margin.right, height - margin.bottom]]);
+
+  const graph = sankey({
+    nodes: [...nodesById.values()].map(d => ({ ...d })),
+    links: [...linksByKey.values()].map(d => ({ ...d })),
+  });
+
+  // Kolomkoppen uitlijnen op de x-posities
+  const colsEl = document.getElementById("cols");
+  colsEl.style.width = width + "px";
+  colsEl.style.gridTemplateColumns = `repeat(${nCols}, 1fr)`;
+  const colTitles = (window.KOLOMMEN || []).slice(0, nCols);
+  colsEl.innerHTML = colTitles.map((t, i) =>
+    `<div style="text-align:${i === 0 ? "left" : i === nCols - 1 ? "right" : "center"}">${t}</div>`).join("");
+
+  const svg = d3.select("#chart").attr("width", width).attr("height", height)
+    .attr("viewBox", [0, 0, width, height]);
+
+  // Splits gedeelde links per route zodat elke route zijn eigen kleur houdt
+  const linkG = svg.append("g");
+  graph.links.forEach(l => {
+    const routes = [...l.routes];
+    const per = l.width / routes.length;
+    routes.forEach((r, j) => {
+      const off = -l.width / 2 + per * (j + 0.5);
+      linkG.append("path")
+        .datum({ link: l, route: r, off, w: per })
+        .attr("class", "link")
+        .attr("stroke", colorOfRoute(r))
+        .attr("stroke-width", Math.max(1, per - 0.5));
+    });
+  });
+  // y0/y1 zijn het midden van de link; verschuif per route-strook
+  linkG.selectAll("path").attr("d", d => {
+    const l = d.link, x0 = l.source.x1, x1 = l.target.x0, xm = (x0 + x1) / 2;
+    const y0 = l.y0 + d.off, y1 = l.y1 + d.off;
+    return `M${x0},${y0}C${xm},${y0} ${xm},${y1} ${x1},${y1}`;
+  });
+
+  const node = svg.append("g").selectAll("g").data(graph.nodes).join("g").attr("class", "node");
+  node.append("rect")
+    .attr("x", d => d.x0).attr("y", d => d.y0)
+    .attr("width", d => d.x1 - d.x0).attr("height", d => Math.max(2, d.y1 - d.y0))
+    .attr("fill", d => d.col === KC ? colorOfRoute([...d.routes][0]) : getComputedStyle(document.body).color)
+    .attr("fill-opacity", d => d.col === KC ? 1 : 0.7);
+  node.append("text")
+    .attr("x", d => d.x0 < width / 2 ? d.x1 + 8 : d.x0 - 8)
+    .attr("y", d => (d.y0 + d.y1) / 2).attr("dy", "0.35em")
+    .attr("text-anchor", d => d.x0 < width / 2 ? "start" : "end")
+    .text(d => d.name);
+
+  // Interactie
+  const tip = document.getElementById("tip");
+  let locked = null;
+  function highlight(routes) {
+    if (!routes) { svg.classed("dim", false); return; }
+    svg.classed("dim", true);
+    linkG.selectAll("path").classed("on", d => routes.has(d.route));
+    node.classed("on", d => [...d.routes].some(r => routes.has(r)));
+  }
+  function showTip(e, html) { tip.innerHTML = html; tip.style.opacity = 1;
+    tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+  function hideTip() { tip.style.opacity = 0; }
+  const routeText = i => STROMEN[i].route.join(" → ") +
+    (STROMEN[i].toelichting ? `<br><em>${STROMEN[i].toelichting}</em>` : "");
+
+  node.on("mouseenter", (e, d) => { if (!locked) highlight(d.routes);
+      showTip(e, `<strong>${d.name}</strong><br>${d.routes.size} route${d.routes.size > 1 ? "s" : ""}`); })
+    .on("mousemove", (e, d) => showTip(e, tip.innerHTML))
+    .on("mouseleave", () => { if (!locked) highlight(null); hideTip(); })
+    .on("click", (e, d) => { e.stopPropagation(); locked = d.routes; highlight(locked); });
+  linkG.selectAll("path")
+    .on("mouseenter", (e, d) => { if (!locked) highlight(new Set([d.route])); showTip(e, routeText(d.route)); })
+    .on("mousemove", (e, d) => showTip(e, routeText(d.route)))
+    .on("mouseleave", () => { if (!locked) highlight(null); hideTip(); })
+    .on("click", (e, d) => { e.stopPropagation(); locked = new Set([d.route]); highlight(locked); });
+  document.body.addEventListener("click", () => { locked = null; highlight(null); });
+})();
+</script>
+</body>
+</html>
